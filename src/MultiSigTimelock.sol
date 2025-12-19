@@ -158,6 +158,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
     /////// CONSTRUCTOR          /////////
     //////////////////////////////////////
     /// @dev The constructor sets the deployer as the initial owner and first signer
+    //@V:E ok
     constructor() Ownable(msg.sender) {
         // Automatically add deployer as first signer
         s_signers[0] = msg.sender;
@@ -184,10 +185,12 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
      * @dev Function to grant signing role to an account
      * @param _account The address to be granted the signing role
      */
+    //@V:E ok
     function grantSigningRole(address _account) external nonReentrant onlyOwner noneZeroAddress(_account) {
         if (s_isSigner[_account]) {
             revert MultiSigTimelock__AccountIsAlreadyASigner();
         }
+        //@V:Q can signerCount be more than max?
         if (s_signerCount >= MAX_SIGNER_COUNT) {
             revert MultiSigTimelock__MaximumSignersReached();
         }
@@ -206,6 +209,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
      * @notice Thereafter, granting signing roles would be no problem, the zero address would simply be overwritten.
      * @param _account The address to be revoked of the signing role
      */
+    //@V:E ok
     function revokeSigningRole(address _account) external nonReentrant onlyOwner noneZeroAddress(_account) {
         // CHECKS
         if (!s_isSigner[_account]) {
@@ -233,6 +237,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
 
         // Clear the last position and decrement count
         s_signers[s_signerCount - 1] = address(0);
+        //@V:Q:A can be zero? underflow? - no, there is a check above
         s_signerCount -= 1;
 
         s_isSigner[_account] = false;
@@ -246,10 +251,12 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
      * @param data The data payload of the transaction if initiated by a smart contract
      * @return transactionId The ID of the proposed transaction
      */
+    //@V:E ok
     function proposeTransaction(address to, uint256 value, bytes calldata data)
         external
         nonReentrant
         noneZeroAddress(to)
+        //@V:H:Reported permission is tied to the owner, not to the role -> signer cannot proposeTransaction
         onlyOwner
         returns (uint256)
     {
@@ -260,6 +267,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
      * @dev External Function to confirm a transaction. This function allows an approved signer to confirm a proposed transaction.
      * @param txnId The ID of the transaction to confirm
      */
+    //@V:E ok
     function confirmTransaction(uint256 txnId)
         external
         nonReentrant
@@ -274,6 +282,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
      * @dev External Function to revoke a confirmation. This function allows an approved signer to revoke a confirmation. this can come in handy if a signer mistakenly confirmed a transaction or confirmed a malicious transaction.
      * @param txnId The ID of the confirmed transaction to revoke
      */
+    //@V:E ok
     function revokeConfirmation(uint256 txnId)
         external
         nonReentrant
@@ -288,6 +297,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
      * @dev External Function to execute a transaction. This function allows an approved signer to execute a proposed transaction.
      * @param txnId The ID of the transaction to execute
      */
+    //@V:E ok
     function executeTransaction(uint256 txnId)
         external
         nonReentrant
@@ -309,6 +319,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
      * @param data The data payload of the transaction if initiated by a smart contract
      * @return transactionId The ID of the proposed transaction
      */
+    //@V:E ok
     function _proposeTransaction(address to, uint256 value, bytes memory data) internal returns (uint256) {
         uint256 transactionId = s_transactionCount;
         s_transactions[transactionId] = Transaction({
@@ -324,6 +335,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
      * @dev An internal function for signers to confirm a transaction.
      * @param txnId The transaction id(return value) after a transaction is proposed.
      */
+    //@V:E ok
     function _confirmTransaction(uint256 txnId) internal {
         // For transaction #123, the mapping might look like:
         // signatures[Alice_address] = true;     // Alice signed ✓
@@ -347,6 +359,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
      * @dev This is an internal implementation of the execute transaction. It follows the CEI pattern.
      * @param txnId the transaction id of the confirmed transaction
      */
+    //@V:E ok
     function _executeTransaction(uint256 txnId) internal {
         Transaction storage txn = s_transactions[txnId];
 
@@ -357,6 +370,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
         }
         // 2. Check if timelock period has passed
         uint256 requiredDelay = _getTimelockDelay(txn.value);
+        //@V:Q the signer will not be able to revoke confirmation if he signed a tx too close to due time - the purpose of delay is neglected here
         uint256 executionTime = txn.proposedAt + requiredDelay;
         if (block.timestamp < executionTime) {
             revert MultiSigTimelock__TimelockHasNotExpired(executionTime);
@@ -372,6 +386,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
         // INTERACTIONS
         // 4. Execute the transaction
         (bool success,) = payable(txn.to).call{value: txn.value}(txn.data);
+        //@V:Q what if execution failed because 'to' cannot receive ETH?
         if (!success) {
             revert MultiSigTimelock__ExecutionFailed();
         }
@@ -384,6 +399,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
      * @dev An internal function for signers to revoke a confirmation.
      * @param txnId The transaction id of the confirmed transaction to be revoked.
      */
+    //@V:E ok
     function _revokeConfirmation(uint256 txnId) internal {
         if (!s_signatures[txnId][msg.sender]) {
             revert MultiSigTimeLock__UserHasNotSigned();
@@ -406,6 +422,7 @@ contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
      * @param value The amount of ETH to be sent
      * @return The timelock delay in seconds
      */
+    //@V:E ok
     function _getTimelockDelay(uint256 value) internal pure returns (uint256) {
         uint256 sevenDaysTimeDelayAmount = 100 ether;
         uint256 twoDaysTimeDelayAmount = 10 ether;

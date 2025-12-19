@@ -10,6 +10,8 @@ import {GrantSigningRole} from "script/GrantSigningRole.s.sol";
 import {ProposeTransactionScript} from "script/Interact.s.sol";
 import {ConfirmTransactionScript} from "script/Interact.s.sol";
 import {ExecuteTransactionScript} from "script/Interact.s.sol";
+import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
+
 
 contract MultiSigTimeLockTest is Test {
     MultiSigTimelock multiSigTimelock;
@@ -157,6 +159,53 @@ contract MultiSigTimeLockTest is Test {
         assertEq(txnIdTwo, 1);
     }
 
+    function test_signerCanNot_ProposeTransaction() public {
+        // ARRANGE
+        multiSigTimelock.grantSigningRole(SIGNER_TWO);
+        uint256 signersCount = multiSigTimelock.getSignerCount();
+        assertEq(signersCount, 2);
+        assertEq(multiSigTimelock.hasRole(multiSigTimelock.getSigningRole(), SIGNER_TWO), true);
+
+        // ACT
+        vm.prank(SIGNER_TWO);
+        vm.expectPartialRevert(Ownable.OwnableUnauthorizedAccount.selector);
+        multiSigTimelock.proposeTransaction(SPENDER_ONE, OWNER_BALANCE_ONE, hex"");
+    }
+
+    function test_fuzz_signerCanNot_ProposeTransaction(uint256 addressSeed, uint256 amount) public {
+        // ARRANGE
+        amount = bound(amount, 1, type(uint96).max);
+
+        addressSeed = bound(addressSeed, 1, type(uint160).max);
+        address signer = address(uint160(addressSeed));
+        address spender = address(uint160(vm.randomUint(1, type(uint160).max)));
+
+        multiSigTimelock.grantSigningRole(signer);
+        assertEq(multiSigTimelock.hasRole(multiSigTimelock.getSigningRole(), signer), true);
+
+        // ACT
+        vm.prank(signer);
+        vm.expectPartialRevert(Ownable.OwnableUnauthorizedAccount.selector);
+        multiSigTimelock.proposeTransaction(spender, amount, hex"");
+    }
+
+    function test_fuzz_signerCanNot_grantTheSigningRole(uint256 addressSeed, uint256 amount) public {
+        // ARRANGE
+        amount = bound(amount, 1, type(uint96).max);
+
+        addressSeed = bound(addressSeed, 1, type(uint160).max);
+        address signer = address(uint160(addressSeed));
+        address spender = address(uint160(vm.randomUint(1, type(uint160).max)));
+
+        multiSigTimelock.grantSigningRole(signer);
+        assertEq(multiSigTimelock.hasRole(multiSigTimelock.getSigningRole(), signer), true);
+
+        // ACT
+        vm.prank(signer);
+        vm.expectRevert();
+        multiSigTimelock.grantSigningRole(spender);
+    }
+
     function testProposeTransactionRevertsIfZeroAddress() public {
         // ARRANGE
         vm.deal(OWNER, OWNER_BALANCE_ONE);
@@ -173,6 +222,7 @@ contract MultiSigTimeLockTest is Test {
 
         // ACT & ASSERT
         vm.prank(nonOwner);
+        //@V:Q what about other signers? can they propose?
         vm.expectRevert();
         multiSigTimelock.proposeTransaction(SPENDER_ONE, OWNER_BALANCE_ONE, hex"");
     }
@@ -410,6 +460,114 @@ contract MultiSigTimeLockTest is Test {
         multiSigTimelock.confirmTransaction(txnId);
 
         vm.prank(OWNER);
+        multiSigTimelock.executeTransaction(txnId);
+    }
+
+    function test_signerHas1minute_toChangeHisMind_beforeExecuteTransaction() public grantSigningRoles {
+        /*        
+            TRANSACTION LIFECYCLE
+
+                                        delay = (timeDelayForAmount - 1 minute)                        delay = 1 minute
+            --------|--------------------------------------------------------------------------|------------------------------|-----
+            proposeTransaction                                                          3rd confirmation              executeTransaction
+            and 2 cofirmations                                                        comes 1 minute before
+            done sequentially                                                               execution
+        */
+        
+        
+        //1.5 ETH amount for 24 hours delay
+        uint256 ethAmount = 1.5 ether; 
+        testTimelockDelay = new TestTimelockDelay();
+        uint256 timeDelayForAmount = testTimelockDelay.getTimelockDelay(ethAmount);
+
+        // proposeTransaction and 2 cofirmations done sequentially
+        vm.prank(OWNER);
+        uint256 txnId = multiSigTimelock.proposeTransaction(SPENDER_ONE, ethAmount, hex"");
+        vm.prank(OWNER);
+        multiSigTimelock.confirmTransaction(txnId);
+        vm.prank(SIGNER_TWO);
+        multiSigTimelock.confirmTransaction(txnId);
+        
+        // move time 1 minute before execution
+        uint256 startOdDelay = block.timestamp;
+        vm.warp(startOdDelay + timeDelayForAmount - 1 minutes);
+
+        // reach quorum
+        vm.prank(SIGNER_FIVE);
+        multiSigTimelock.confirmTransaction(txnId);
+
+        // move time till end of delay
+        uint256 timeWhenConfirmed = block.timestamp;
+        vm.warp(timeWhenConfirmed + 1 minutes);
+        uint256 endOfDelay = block.timestamp;
+
+        uint256 elapsed = endOfDelay - timeWhenConfirmed;
+        
+        // elapsed 1 minute or less before execution
+        assertLe(elapsed, 1 minutes);
+
+        // get transaction
+        MultiSigTimelock.Transaction memory txn = multiSigTimelock.getTransaction(txnId);
+
+        // execute transaction
+        vm.prank(OWNER);
+        vm.deal(address(multiSigTimelock), ethAmount);
+        vm.expectEmit();
+        emit MultiSigTimelock.TransactionExecuted(txnId, txn.to, txn.value);
+        multiSigTimelock.executeTransaction(txnId);
+    }
+
+    function test_fuzz_signerHas1minute_toChangeHisMind_beforeExecuteTransaction(uint256 ethAmount) public grantSigningRoles {
+        /*        
+            TRANSACTION LIFECYCLE
+
+                                        delay = (timeDelayForAmount - 1 minute)                        delay = 1 minute
+            --------|--------------------------------------------------------------------------|------------------------------|-----
+            proposeTransaction                                                          3rd confirmation              executeTransaction
+            and 2 cofirmations                                                        comes 1 minute before
+            done sequentially                                                               execution
+        */
+        
+        
+        //1.5 ETH amount for 24 hours delay
+        ethAmount = bound(ethAmount, 1 ether, 200 ether);
+        testTimelockDelay = new TestTimelockDelay();
+        uint256 timeDelayForAmount = testTimelockDelay.getTimelockDelay(ethAmount);
+
+        // proposeTransaction and 2 cofirmations done sequentially
+        vm.prank(OWNER);
+        uint256 txnId = multiSigTimelock.proposeTransaction(SPENDER_ONE, ethAmount, hex"");
+        vm.prank(OWNER);
+        multiSigTimelock.confirmTransaction(txnId);
+        vm.prank(SIGNER_TWO);
+        multiSigTimelock.confirmTransaction(txnId);
+        
+        // move time 1 minute before execution
+        uint256 startOfDelay = block.timestamp;
+        vm.warp(startOfDelay + timeDelayForAmount - 1 minutes);
+
+        // reach quorum
+        vm.prank(SIGNER_FIVE);
+        multiSigTimelock.confirmTransaction(txnId);
+
+        // move time till end of delay
+        uint256 timeWhenConfirmed = block.timestamp;
+        vm.warp(timeWhenConfirmed + 1 minutes);
+        uint256 endOfDelay = block.timestamp;
+
+        uint256 elapsed = endOfDelay - timeWhenConfirmed;
+        
+        // elapsed 1 minute or less before execution
+        assertLe(elapsed, 1 minutes);
+
+        // get transaction
+        MultiSigTimelock.Transaction memory txn = multiSigTimelock.getTransaction(txnId);
+
+        // execute transaction
+        vm.prank(OWNER);
+        vm.deal(address(multiSigTimelock), ethAmount);
+        vm.expectEmit();
+        emit MultiSigTimelock.TransactionExecuted(txnId, txn.to, txn.value);
         multiSigTimelock.executeTransaction(txnId);
     }
 
