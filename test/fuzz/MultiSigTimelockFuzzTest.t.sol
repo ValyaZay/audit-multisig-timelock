@@ -56,7 +56,15 @@ contract MultiSigTimeLockFuzzTest is Test {
 
     // function testFuzz_GrantSigningRole(address[] calldata randomAddresses) public grantSigningRoles {
     //     // Constrain to realistic inputs: up to 5 addresses, but since we start with some signers, limit fuzz
-    //     vm.assume(randomAddresses.length <= 5 - multiSigTimelock.getSignerCount()); // Avoid exceeding max signers
+    //     /*
+    //     @V:E desired amount will be 0 because of grantSigningRoles modifier which already assinges 4 more signers -> useless test
+    //     uint256 signersCount = multiSigTimelock.getSignerCount();
+    //     uint256 desiredAmount = 5 - signersCount; //@V:Q 5 is multiSigTimelock.getMaximumSignerCount()?
+    //     console2.log("signerCount ", signersCount);
+    //     console2.log("desiredAmount ", desiredAmount);
+    //    // randomAddresses.length = bound(randomAddresses.length, 1, desiredAmount);
+    //     */
+    //     vm.assume(randomAddresses.length <= desiredAmount); // Avoid exceeding max signers
 
     //     for (uint256 i = 0; i < randomAddresses.length; i++) {
     //         address newSigner = randomAddresses[i];

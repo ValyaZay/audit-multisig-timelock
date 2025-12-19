@@ -55,37 +55,37 @@ Contracts have owners with privileged rights to perform admin tasks and need to 
 	contract MultiSigTimelock is Ownable, AccessControl, ReentrancyGuard {
 	```
 
-- Found in src/MultiSigTimelock.sol [Line: 187](src/MultiSigTimelock.sol#L187)
+- Found in src/MultiSigTimelock.sol [Line: 189](src/MultiSigTimelock.sol#L189)
 
 	```solidity
 	    function grantSigningRole(address _account) external nonReentrant onlyOwner noneZeroAddress(_account) {
 	```
 
-- Found in src/MultiSigTimelock.sol [Line: 209](src/MultiSigTimelock.sol#L209)
+- Found in src/MultiSigTimelock.sol [Line: 213](src/MultiSigTimelock.sol#L213)
 
 	```solidity
 	    function revokeSigningRole(address _account) external nonReentrant onlyOwner noneZeroAddress(_account) {
 	```
 
-- Found in src/MultiSigTimelock.sol [Line: 253](src/MultiSigTimelock.sol#L253)
+- Found in src/MultiSigTimelock.sol [Line: 260](src/MultiSigTimelock.sol#L260)
 
 	```solidity
 	        onlyOwner
 	```
 
-- Found in src/MultiSigTimelock.sol [Line: 268](src/MultiSigTimelock.sol#L268)
+- Found in src/MultiSigTimelock.sol [Line: 276](src/MultiSigTimelock.sol#L276)
 
 	```solidity
 	        onlyRole(SIGNING_ROLE)
 	```
 
-- Found in src/MultiSigTimelock.sol [Line: 282](src/MultiSigTimelock.sol#L282)
+- Found in src/MultiSigTimelock.sol [Line: 291](src/MultiSigTimelock.sol#L291)
 
 	```solidity
 	        onlyRole(SIGNING_ROLE)
 	```
 
-- Found in src/MultiSigTimelock.sol [Line: 294](src/MultiSigTimelock.sol#L294)
+- Found in src/MultiSigTimelock.sol [Line: 304](src/MultiSigTimelock.sol#L304)
 
 	```solidity
 	        onlyRole(SIGNING_ROLE)
@@ -136,19 +136,19 @@ Function returns a value but it is ignored. Consider checking the return value.
 <details><summary>3 Found Instances</summary>
 
 
-- Found in src/MultiSigTimelock.sol [Line: 168](src/MultiSigTimelock.sol#L168)
+- Found in src/MultiSigTimelock.sol [Line: 169](src/MultiSigTimelock.sol#L169)
 
 	```solidity
 	        _grantRole(SIGNING_ROLE, msg.sender);
 	```
 
-- Found in src/MultiSigTimelock.sol [Line: 199](src/MultiSigTimelock.sol#L199)
+- Found in src/MultiSigTimelock.sol [Line: 202](src/MultiSigTimelock.sol#L202)
 
 	```solidity
 	        _grantRole(SIGNING_ROLE, _account);
 	```
 
-- Found in src/MultiSigTimelock.sol [Line: 239](src/MultiSigTimelock.sol#L239)
+- Found in src/MultiSigTimelock.sol [Line: 244](src/MultiSigTimelock.sol#L244)
 
 	```solidity
 	        _revokeRole(SIGNING_ROLE, _account);
