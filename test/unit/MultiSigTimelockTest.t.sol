@@ -462,6 +462,8 @@ contract MultiSigTimeLockTest is Test {
         vm.prank(OWNER);
         multiSigTimelock.executeTransaction(txnId);
     }
+    
+    event TransactionExecuted(uint256 indexed transactionId, address indexed to, uint256 value);
 
     function test_signerHas1minute_toChangeHisMind_beforeExecuteTransaction() public grantSigningRoles {
         /*        
@@ -513,7 +515,7 @@ contract MultiSigTimeLockTest is Test {
         vm.prank(OWNER);
         vm.deal(address(multiSigTimelock), ethAmount);
         vm.expectEmit();
-        emit MultiSigTimelock.TransactionExecuted(txnId, txn.to, txn.value);
+        emit TransactionExecuted(txnId, txn.to, txn.value);
         multiSigTimelock.executeTransaction(txnId);
     }
 
@@ -567,7 +569,7 @@ contract MultiSigTimeLockTest is Test {
         vm.prank(OWNER);
         vm.deal(address(multiSigTimelock), ethAmount);
         vm.expectEmit();
-        emit MultiSigTimelock.TransactionExecuted(txnId, txn.to, txn.value);
+        emit TransactionExecuted(txnId, txn.to, txn.value);
         multiSigTimelock.executeTransaction(txnId);
     }
 
