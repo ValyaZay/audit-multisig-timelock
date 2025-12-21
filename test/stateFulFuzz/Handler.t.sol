@@ -40,6 +40,7 @@ contract Handler is Test {
 
     constructor(MultiSigTimelock _multisigTimelock, TestTimelockDelay _testTimelockDelay){
         multisigTimelock = _multisigTimelock;
+        vm.deal(address(multisigTimelock), type(uint256).max);
         testTimelockDelay = _testTimelockDelay;
         owner = multisigTimelock.owner();
         maximumSignerCount = multisigTimelock.getMaximumSignerCount();
@@ -90,7 +91,7 @@ contract Handler is Test {
     function proposeTransaction(uint256 addressSeed, uint256 amount) public {
         addressSeed = bound(addressSeed, 1, type(uint160).max);
         address to = address(uint160(addressSeed));
-        amount = bound(amount, 1, 200 ether);
+        amount = bound(amount, 1 ether, 200 ether);
 
         // uint256 signersCountFromMultisig = multisigTimelock.getSignerCount();
         // address[5] memory signers = multisigTimelock.getSigners();
@@ -189,11 +190,11 @@ contract Handler is Test {
         }
 
         //check delay
-        uint256 randomSignerIndex = vm.randomUint(0, txSignersCount - 1);
+        uint256 randomSignerIndex = vm.randomUint(0, signersSet.length() - 1);
         uint256 currentDelay = block.timestamp - transaction.proposedAt;
         uint256 delayAccordingToAmount = testTimelockDelay.getTimelockDelay(transaction.value);
         if(currentDelay > delayAccordingToAmount){        
-            vm.prank(txSigners[txnId].at(randomSignerIndex));
+            vm.prank(signersSet.at(randomSignerIndex));
             multisigTimelock.executeTransaction(txnId);
             notExecutedTxIds.remove(txnId);
 
@@ -212,5 +213,11 @@ contract Handler is Test {
 
     function getTransactionsExtendedExecuted() public returns(TransactionExtended[] memory){
         return transactionsExtendedExecuted;
+    }
+
+    function moveTime(uint256 time) public {
+        time = bound(time, 1, 604801);
+        vm.warp(block.timestamp + time);
+        vm.roll(block.number + 1);
     }
 }

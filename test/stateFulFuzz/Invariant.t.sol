@@ -21,13 +21,14 @@ contract Invariant is StdInvariant, Test{
         testTimelockDelay = new TestTimelockDelay();
 
         handler = new Handler(multiSigTimelock, testTimelockDelay);
-        bytes4[] memory handlerSelectors = new bytes4[](5);
+        bytes4[] memory handlerSelectors = new bytes4[](6);
         handlerSelectors[0] = handler.grantSigningRole.selector;
         handlerSelectors[1] = handler.revokeSigningRole.selector;
         handlerSelectors[2] = handler.proposeTransaction.selector;
         handlerSelectors[3] = handler.confirmTransaction.selector;
        // handlerSelectors[4] = handler.revokeConfirmation.selector;
         handlerSelectors[4] = handler.executeTransaction.selector;
+        handlerSelectors[5] = handler.moveTime.selector;
         
         targetSelector(FuzzSelector({ addr: address(handler), selectors: handlerSelectors}));
         targetContract(address(handler));
@@ -53,7 +54,9 @@ contract Invariant is StdInvariant, Test{
                 assertGe(executedTransactions[i].confirmations, requiredConfirmations);
                 console2.log("confirmations ", executedTransactions[i].confirmations);
                 
+                
                 uint256 timeDelayForAmount = testTimelockDelay.getTimelockDelay(executedTransactions[i].value);
+                console2.log("value ", executedTransactions[i].value);
                 //in a new struct for Tx store when it was executed and calculate actualDelay (executedAt - proposedAt);
                 uint256 actualDelay = executedTransactions[i].executedAt - executedTransactions[i].proposedAt;
                 console2.log("actualDelay ", actualDelay);
