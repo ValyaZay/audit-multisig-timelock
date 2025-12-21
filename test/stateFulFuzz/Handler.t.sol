@@ -51,11 +51,15 @@ contract Handler is Test {
 
     function revokeSigningRole() public {
         uint256 count = multisigTimelock.getSignerCount();
+        address[5] memory signers = multisigTimelock.getSigners();
         if(count <= 1){
+            vm.expectRevert();
+            multisigTimelock.revokeSigningRole(signers[0]);
+
             grantSigningRole(vm.randomUint());
         }
         console2.log("owner is in set ", signersSet.contains(owner));
-        address[5] memory signers = multisigTimelock.getSigners();
+        
         vm.assume(signers[0] != address(0));
         vm.prank(owner);
         multisigTimelock.revokeSigningRole(signers[0]);
