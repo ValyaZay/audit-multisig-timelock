@@ -20,10 +20,14 @@ contract Invariant is StdInvariant, Test{
         
         testTimelockDelay = new TestTimelockDelay();
 
-        handler = new Handler(multiSigTimelock);
-        bytes4[] memory handlerSelectors = new bytes4[](2);
+        handler = new Handler(multiSigTimelock, testTimelockDelay);
+        bytes4[] memory handlerSelectors = new bytes4[](5);
         handlerSelectors[0] = handler.grantSigningRole.selector;
         handlerSelectors[1] = handler.revokeSigningRole.selector;
+        handlerSelectors[2] = handler.proposeTransaction.selector;
+        handlerSelectors[3] = handler.confirmTransaction.selector;
+       // handlerSelectors[4] = handler.revokeConfirmation.selector;
+        handlerSelectors[4] = handler.executeTransaction.selector;
         
         targetSelector(FuzzSelector({ addr: address(handler), selectors: handlerSelectors}));
         targetContract(address(handler));
@@ -39,22 +43,28 @@ contract Invariant is StdInvariant, Test{
         assertEq(handler.signersCount(), currentSignersCount);
     }
 
-    // function statefulFuzz_transactionConfirmationsAmount_isEq_toRequiredConfirmations_whenItIsExecuted_and_delayCorrespondsToAmount() public view{
-    //     //create a struct in a Handler
-    //     Handler.TransactionWithExecutedTime[] memory executedTransactions = handler.getExecutedTransactions();
-    //     uint256 requiredConfirmations = multiSigTimelock.getRequiredConfirmations();
-        
-        
-    //     for(uint256 i = 0; i<executedTransactions.length; i++){
-    //         assertEq(executedTransactions[i].confirmations, requiredConfirmations);
-            
-    //         uint256 timeDelayForAmount = testTimelockDelay.getTimelockDelay(executedTransactions[i].value);
-    //         //in a new struct for Tx store when it was executed and calculate actual delay (executed - proposedAt);
-    //         assertGe(actualDelay, timeDelayForAmount);
-    //     }
-    // }
+    function statefulFuzz_transactionConfirmationsAmount_isGe_toRequiredConfirmations_whenItIsExecuted_and_delayCorrespondsToAmount() public {
+        //create a struct in a Handler
+        uint256 requiredConfirmations = multiSigTimelock.getRequiredConfirmations();//3
+        Handler.TransactionExtended[] memory executedTransactions = handler.getTransactionsExtendedExecuted();
+        if(executedTransactions.length > 0){
+            console2.log("executed tx length ", executedTransactions.length);
+            for(uint256 i = 0; i < executedTransactions.length; i++){
+                assertGe(executedTransactions[i].confirmations, requiredConfirmations);
+                console2.log("confirmations ", executedTransactions[i].confirmations);
+                
+                uint256 timeDelayForAmount = testTimelockDelay.getTimelockDelay(executedTransactions[i].value);
+                //in a new struct for Tx store when it was executed and calculate actualDelay (executedAt - proposedAt);
+                uint256 actualDelay = executedTransactions[i].executedAt - executedTransactions[i].proposedAt;
+                console2.log("actualDelay ", actualDelay);
+                console2.log("timeDelayForAmount ", timeDelayForAmount);
+                assertGe(actualDelay, timeDelayForAmount);
+            }
+        }
+    }
 
 // in a Handler
-    //when executetx - store tx id for executed txs -> amount of confirmation AFTER (once TransactionExecuted is emited) confirm function, because txs are stored and are not removed from the list; and check
+    //when executetx - store tx id for executed txs -> amount of confirmation AFTER (once TransactionExecuted is emited) confirm function, 
+    //because txs are stored and are not removed from the list; and check
     // delay is it ok with amount?
 }
