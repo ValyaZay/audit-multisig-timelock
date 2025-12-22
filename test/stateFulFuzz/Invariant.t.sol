@@ -21,14 +21,14 @@ contract Invariant is StdInvariant, Test{
         testTimelockDelay = new TestTimelockDelay();
 
         handler = new Handler(multiSigTimelock, testTimelockDelay);
-        bytes4[] memory handlerSelectors = new bytes4[](6);
+        bytes4[] memory handlerSelectors = new bytes4[](7);
         handlerSelectors[0] = handler.grantSigningRole.selector;
         handlerSelectors[1] = handler.revokeSigningRole.selector;
         handlerSelectors[2] = handler.proposeTransaction.selector;
         handlerSelectors[3] = handler.confirmTransaction.selector;
-       // handlerSelectors[4] = handler.revokeConfirmation.selector;
         handlerSelectors[4] = handler.executeTransaction.selector;
         handlerSelectors[5] = handler.moveTime.selector;
+        handlerSelectors[6] = handler.revokeConfirmation.selector;
         
         targetSelector(FuzzSelector({ addr: address(handler), selectors: handlerSelectors}));
         targetContract(address(handler));
@@ -38,6 +38,7 @@ contract Invariant is StdInvariant, Test{
         uint256 maxSignerCount = multiSigTimelock.getMaximumSignerCount();
         uint256 minSignerCount = 1;
         uint256 currentSignersCount = multiSigTimelock.getSignerCount();
+        console2.log("-----------> currentSignersCount ", currentSignersCount);
         assertLe(currentSignersCount, maxSignerCount);
         assertGe(currentSignersCount, minSignerCount);
 
@@ -49,7 +50,7 @@ contract Invariant is StdInvariant, Test{
         uint256 requiredConfirmations = multiSigTimelock.getRequiredConfirmations();//3
         Handler.TransactionExtended[] memory executedTransactions = handler.getTransactionsExtendedExecuted();
         if(executedTransactions.length > 0){
-            console2.log("executed tx length ", executedTransactions.length);
+            console2.log("-----------> executed tx length ", executedTransactions.length);
             for(uint256 i = 0; i < executedTransactions.length; i++){
                 assertGe(executedTransactions[i].confirmations, requiredConfirmations);
                 console2.log("confirmations ", executedTransactions[i].confirmations);
@@ -65,6 +66,15 @@ contract Invariant is StdInvariant, Test{
             }
         }
     }
+
+    // function statefulFuzz_full() public {
+    //     console2.log("testing roles...");
+    //     statefulFuzz_signersCount_isLe_maximumSignerCount_isGe_one();
+    //     console2.log("-----------");
+    //     console2.log("testing workflow...");
+    //     statefulFuzz_transactionConfirmationsAmount_isGe_toRequiredConfirmations_whenItIsExecuted_and_delayCorrespondsToAmount();
+
+    // }
 
 // in a Handler
     //when executetx - store tx id for executed txs -> amount of confirmation AFTER (once TransactionExecuted is emited) confirm function, 

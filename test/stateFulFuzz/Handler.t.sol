@@ -88,7 +88,7 @@ contract Handler is Test {
         
     }
 
-    function proposeTransaction(uint256 addressSeed, uint256 amount) public {
+    function proposeTransaction(uint256 addressSeed, uint256 amount) public returns(uint256){
         addressSeed = bound(addressSeed, 1, type(uint160).max);
         address to = address(uint160(addressSeed));
         assumeNotPrecompile(to);
@@ -104,6 +104,7 @@ contract Handler is Test {
         uint256 txnId = multisigTimelock.proposeTransaction(to, amount, "");
         
         notExecutedTxIds.add(txnId);
+        return txnId;
     }
 
     function confirmTransaction(uint256 txnIdIndex) public {
@@ -134,11 +135,10 @@ contract Handler is Test {
 
     function revokeConfirmation(uint256 txnIdIndex) public {
         uint256 length = notExecutedTxIds.length();
-        if(length == 0){
-                
-                proposeTransaction(txnIdIndex, txnIdIndex);
+        if(length == 0){                
+                uint256 txnId1 = proposeTransaction(txnIdIndex, txnIdIndex);
                 vm.startPrank(signersSet.at(0));
-                multisigTimelock.confirmTransaction(0);                
+                multisigTimelock.confirmTransaction(txnId1);
                 vm.stopPrank();
                 console2.log("added signer ", signersSet.at(0));
                 txSigners[0].add(signersSet.at(0));
@@ -163,6 +163,9 @@ contract Handler is Test {
             vm.prank(txSigners[txnId].at(randomSignerIndex));//if signer is not already a signer, he will not be able to revoke
             multisigTimelock.revokeConfirmation(txnId);
             txSigners[txnId].remove(txSigners[txnId].at(randomSignerIndex));
+        }
+        else{
+            console2.log("Signer is not a signer anymore - cannot revoke");
         }
     }
 
