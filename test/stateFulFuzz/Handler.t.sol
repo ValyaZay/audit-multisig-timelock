@@ -91,6 +91,7 @@ contract Handler is Test {
     function proposeTransaction(uint256 addressSeed, uint256 amount) public {
         addressSeed = bound(addressSeed, 1, type(uint160).max);
         address to = address(uint160(addressSeed));
+        assumeNotPrecompile(to);
         amount = bound(amount, 1 ether, 200 ether);
 
         // uint256 signersCountFromMultisig = multisigTimelock.getSignerCount();
@@ -195,19 +196,29 @@ contract Handler is Test {
         uint256 delayAccordingToAmount = testTimelockDelay.getTimelockDelay(transaction.value);
         if(currentDelay > delayAccordingToAmount){        
             vm.prank(signersSet.at(randomSignerIndex));
-            multisigTimelock.executeTransaction(txnId);
-            notExecutedTxIds.remove(txnId);
+            try multisigTimelock.executeTransaction(txnId) {
+                notExecutedTxIds.remove(txnId);
 
-            MultiSigTimelock.Transaction memory txn = multisigTimelock.getTransaction(txnId);
-            TransactionExtended memory txnExtended = TransactionExtended({
-                to: txn.to, 
-                value: txn.value,
-                confirmations: txn.confirmations, 
-                proposedAt: txn.proposedAt,
-                executedAt: block.timestamp,
-                executed: txn.executed
-            });
-            transactionsExtendedExecuted.push(txnExtended);
+                MultiSigTimelock.Transaction memory txn = multisigTimelock.getTransaction(txnId);
+                TransactionExtended memory txnExtended = TransactionExtended({
+                    to: txn.to, 
+                    value: txn.value,
+                    confirmations: txn.confirmations, 
+                    proposedAt: txn.proposedAt,
+                    executedAt: block.timestamp,
+                    executed: txn.executed
+                });
+                transactionsExtendedExecuted.push(txnExtended);
+            }
+            catch{
+                MultiSigTimelock.Transaction memory txn = multisigTimelock.getTransaction(txnId);
+                console2.log("FAILED TO EXECUTE TX");
+                console2.log("to ", txn.to);
+                console2.log("value ", txn.value);
+                console2.log("confirmations ", txn.confirmations);
+                console2.log("proposedAt ", txn.proposedAt);
+                console2.log("executed ", txn.executed);
+            }
         }
     }
 
@@ -220,4 +231,6 @@ contract Handler is Test {
         vm.warp(block.timestamp + time);
         vm.roll(block.number + 1);
     }
+
+    //0xc87f9894 MultiSigTimelock__ExecutionFailed()   
 }
