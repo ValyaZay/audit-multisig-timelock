@@ -768,4 +768,28 @@ contract MultiSigTimeLockTest is Test {
         confirmer.confirmTransaction(payable(address(deployedContractWithRun)), 0);
         assertEq(deployedContractWithRun.getTransaction(0).confirmations, 1);
     }
+
+    function testSelfCallIsAcceptedAndExecutable() public {
+        // 1) Propose a transaction targeting the contract itself.
+        //    This is accepted today; there is no guard against 'to == address(this)'.
+        uint256 txnId = multiSigTimelock.proposeTransaction(
+            address(multiSigTimelock),
+            0, // value 0 to bypass ETH-based timelock tiers
+            abi.encodeWithSignature("getSignerCount()") // arbitrary call back into the contract
+        );
+
+        // 2) Reach quorum (owner + two more signers)
+        multiSigTimelock.grantSigningRole(SIGNER_TWO);
+        multiSigTimelock.grantSigningRole(SIGNER_THREE);
+        multiSigTimelock.confirmTransaction(txnId);
+        vm.prank(SIGNER_TWO);   
+        multiSigTimelock.confirmTransaction(txnId);
+        vm.prank(SIGNER_THREE); 
+        multiSigTimelock.confirmTransaction(txnId);
+
+        // 3) Execute: this performs address(this).call(...), proving self-calls are permitted.
+        //    (This specific payload is benign, but demonstrates the missing guard.)
+        vm.prank(OWNER);
+        multiSigTimelock.executeTransaction(txnId);
+    }
 }
